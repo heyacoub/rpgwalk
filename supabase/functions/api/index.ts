@@ -55,6 +55,7 @@ Reply with JSON only, no prose:
 {"subject":"the object, 1-3 words","material":"what the creature is made of, 2-5 words","where":"left|center|right","height":"top|middle|bottom","mood":"one mood","kind":"a 1-2 word species name, Title Case","name":"a short invented given name","lore":"one sentence of lore, under 20 words, present tense","look":"what the creature looks like, under 20 words","element":"one element"}`;
   let lastErr = "";
   for (const model of VISION) {
+    const t0 = Date.now();
     try {
       const res = await fetch("https://router.huggingface.co/v1/chat/completions", {
         method: "POST", headers: { Authorization: `Bearer ${HF}`, "Content-Type": "application/json" },
@@ -69,7 +70,7 @@ Reply with JSON only, no prose:
       const o = JSON.parse(m[0]);
       if (!MOODS.includes(o.mood)) o.mood = "quiet";
       if (element && ELEMENTS.includes(element)) o.element = element; else if (!ELEMENTS.includes(o.element)) o.element = null;
-      o.vision = model;
+      o.vision = model; o.ms_vision = Date.now() - t0; o.vision_tried = VISION.indexOf(model) + 1;
       return o;
     } catch (e) { lastErr = `${model}: ${(e as Error).message}`; console.warn("vision failed", lastErr); }
   }
@@ -84,9 +85,10 @@ async function paint(photoB64: string, c: Record<string, string>, wantStyle?: st
   let lastErr = "";
   const order = wantPainter ? [wantPainter] : (Math.random() < 0.5 ? PAINTERS : [...PAINTERS].reverse());   // testing: both painters in rotation, other one is the fallback
   for (const model of order) {
+    const t0 = Date.now();
     try {
       const blob = await hf.imageToImage({ model, inputs: new Blob([b64ToBytes(photoB64)], { type: "image/jpeg" }), parameters: { prompt } });
-      return { bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type || "image/jpeg", painter: model, style: styleKey };
+      return { bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type || "image/jpeg", painter: model, style: styleKey, prompt, spot, ms_paint: Date.now() - t0, fallback: model !== order[0], requested: wantPainter || null };
     } catch (e) { lastErr = `${model}: ${(e as Error).message}`; console.warn("paint failed", lastErr); }
   }
   throw new Error("painter unavailable: " + lastErr);
@@ -101,7 +103,7 @@ async function store(username: string, b: Record<string, unknown>, bytes: Uint8A
     username, plate_id: String(b.plateId), taken_at: b.takenAt ? new Date(Number(b.takenAt)).toISOString() : null,
     kind: meta.kind, name: meta.name, mood: meta.mood, subject: meta.subject ?? null, lore: meta.lore, reflection: String(b.reflection ?? meta.reflection ?? "").slice(0, 600),
     painter: meta.painter, lat: b.lat ?? null, lon: b.lon ?? null, image_path: path,
-    element: meta.element ?? null, rarity: meta.rarity ?? null,
+    element: meta.element ?? null, rarity: meta.rarity ?? null, gen: meta.gen ?? null,
   };
   const { data, error } = await db.from("creatures").upsert(row, { onConflict: "username,plate_id" }).select().single();
   if (error) throw error;
@@ -143,10 +145,26 @@ Deno.serve(async (req) => {
       try {
         const p = await paint(b.photo, meta, b.style, b.painter);   // style/painter overrides are for side-by-side tests
         meta.painter = p.painter + " · " + p.style;
+        meta.gen = {   // every variable behind this image, so a 👍 or 👎 can be traced back to what made it
+          at: new Date().toISOString(), app: String(b.app || ""), engine: "hf",
+          vision: meta.vision, vision_tried: meta.vision_tried, ms_vision: meta.ms_vision, vision_temperature: 0.8,
+          painter: p.painter, painter_fallback: p.fallback, painter_requested: p.requested, style: p.style, ms_paint: p.ms_paint,
+          prompt: p.prompt, spot: p.spot, subject: meta.subject, material: meta.material, look: meta.look, mood: meta.mood,
+          element: meta.element, element_given: b.element ?? null, rarity: meta.rarity ?? null, wild: !!b.rarity,
+          reflection_len: String(b.reflection || "").length, photo_kb: Math.round(String(b.photo || "").length * 0.75 / 1024),
+        };
         return json(await store(username, b, p.bytes, p.type, meta));
       } catch (e) {
         return json({ creature: meta, needsBake: true, why: (e as Error).message });
       }
+    }
+    if (b.action === "rate") {   // 👍 / 👎 with an optional comment, on the walker's own creature
+      const v = Number(b.vote);
+      if (v !== 1 && v !== -1 && v !== 0) return json({ error: "Vote is 1, -1 or 0." }, 400);
+      const { data, error } = await db.from("creatures").update({ rating: v || null, rating_note: String(b.note || "").slice(0, 600) || null, rated_at: new Date().toISOString() })
+        .eq("username", username).eq("plate_id", String(b.plateId)).select("id").maybeSingle();
+      if (error) throw error;
+      return json({ ok: !!data });
     }
     if (b.action === "bakeoff") {   // test bench: one photo, every painter x every style, side by side
       if (!HF) return json({ error: "The server has no Hugging Face token yet." }, 503);

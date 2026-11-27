@@ -247,3 +247,9 @@ Research and proposal: Personal project doc `claude/walking-app/map-design.md` (
 ### 19 Nov: first plate after 100 m
 - **Yacoub:** the first photo unlocks only after at least 100 m of walking, so you can't step out and shoot straight away.
 - Built: a fresh roll starts unwound, and the distance count starts when you step out. The winding gauge on the camera back fills over 100 m of walking (or about 140 steps). Tapping the viewfinder early tells you roughly how far is left. Later plates wind as before (about 360 m each).
+
+### 27 Nov: rating prints, and developing by hand
+- **Yacoub:** after every generated image, a thumbs up or down with an optional comment, with the generation variables kept so we know what worked.
+- Built: a 👍/👎 and comment box under each new print in the darkroom (and on any print opened from the journal). The server keeps a `gen` record per creature: vision model and how many it tried, painter, whether it fell back, style, the full prompt, placement, subject, material, look, mood, element, rarity, timings and app version. Ratings go in `creatures.rating`, `rating_note` and `rated_at`.
+- **Yacoub:** the print must start blank and only develop while you rock it, even if the creature finished painting in the background.
+- Built: there is no passive progress any more. About 10 to 15 s of steady rocking brings a print up. After 4 s of stillness you get a nudge. Also fixed a bug where dragging the photo itself cancelled the rocking.
