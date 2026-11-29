@@ -253,3 +253,14 @@ Research and proposal: Personal project doc `claude/walking-app/map-design.md` (
 - Built: a 👍/👎 and comment box under each new print in the darkroom (and on any print opened from the journal). The server keeps a `gen` record per creature: vision model and how many it tried, painter, whether it fell back, style, the full prompt, placement, subject, material, look, mood, element, rarity, timings and app version. Ratings go in `creatures.rating`, `rating_note` and `rated_at`.
 - **Yacoub:** the print must start blank and only develop while you rock it, even if the creature finished painting in the background.
 - Built: there is no passive progress any more. About 10 to 15 s of steady rocking brings a print up. After 4 s of stillness you get a nudge. Also fixed a bug where dragging the photo itself cancelled the rocking.
+
+### 29 Nov: nine fixes from testing (Yacoub)
+1. **End of walk:** you write the reflection right on the summary page, then choose between "Go to the darkroom (N undeveloped plates)" and "Back home". The darkroom slip opens with that walk's words already filled in.
+2. **Journal:** every page shows its reflection. Older walks pick up the words that were poured in the darkroom.
+3. **Study:** the lantern is now just part of the painting. It has no label and does nothing when tapped.
+4. **Film:** the chosen canister is cut from the painting and placed in the camera's ring, and its tray socket shows empty.
+5. **Closing the back:** the tray labels disappear and the tray fades into shadow.
+6. **Call to action:** "Light the lantern" is gone. After the back closes there is one button, "Start the walk".
+7. **First plate:** the camera reads "first plate in N m" and counts down as you walk, and the winding gauge pulses until the plate is ready.
+8. **Ending a walk:** "HOLD TO END THE WALK" is written under the red button.
+9. **Tester:** "skip wind" on the camera back winds the current plate instantly.
