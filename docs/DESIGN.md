@@ -264,3 +264,7 @@ Research and proposal: Personal project doc `claude/walking-app/map-design.md` (
 7. **First plate:** the camera reads "first plate in N m" and counts down as you walk, and the winding gauge pulses until the plate is ready.
 8. **Ending a walk:** "HOLD TO END THE WALK" is written under the red button.
 9. **Tester:** "skip wind" on the camera back winds the current plate instantly.
+
+### 2 Dec
+- **Yacoub:** ratings come after the prints are hung, not while the next plate is developing. Built: once you go to the drying line, a "Tonight's prints" sheet asks you to rate each print from that session. You can still rate from the journal.
+- **Yacoub:** see friends' creatures from the journal. Built: a third journal tab, "Friends' creatures", with round icons, a chip for each walker to filter by, and a detail sheet showing the creature, who found it, when and where, plus its print.

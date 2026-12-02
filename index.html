@@ -417,6 +417,7 @@ body[data-room=dark] #cap{color:#ffb9a6}
 .dexi .orb,.dexbig{display:block;width:88px;aspect-ratio:1;border-radius:50%;background-size:cover;border:4px solid var(--el,#c9a24a);box-shadow:0 0 0 2px #1a0f09,0 6px 12px rgba(0,0,0,.6),0 0 var(--glow,0) var(--el,#c9a24a)}
 .dexi span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dexi small{font:11px var(--type);opacity:.7}
+.frwho{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
 .dexbig{width:150px;align-self:center}
 .pagecard .prints button{border:0;padding:0;background:none}
 .pagecard .card{width:100%}
@@ -519,6 +520,7 @@ body[data-room=dark] #cap{color:#ffb9a6}
 .rate textarea{width:100%;font:15px var(--body);border-radius:10px;border:1px solid rgba(201,162,74,.5);background:rgba(255,248,230,.92);color:#2a1b10;padding:8px}
 .endslip{width:100%;flex-basis:100%;margin:6px 0}.endslip textarea{width:100%;min-height:80px}
 .endbtns{flex-basis:100%;display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:6px}
+.raterow{display:flex;gap:12px;align-items:flex-start;border-top:1px dashed rgba(60,40,20,.3);padding-top:10px}.raterow img{width:84px;height:84px;object-fit:cover;border-radius:6px;flex:none}.raterow>div{flex:1;min-width:0}.raterow .rate{align-items:flex-start;margin:4px 0}
 .meet{margin:6px 0 0;text-align:center;font-size:22px;color:var(--parch)}
 .rate .rsaved{font:11px var(--type);opacity:.7;min-height:1em}
 
@@ -611,9 +613,10 @@ body[data-room=dark] #cap{color:#ffb9a6}
 
 <section class="room leather" id="journal">
   <h2>Journal</h2>
-  <div class="tabs"><button class="tab" id="jtWalks" aria-pressed="true">Walks</button><button class="tab" id="jtDex" aria-pressed="false">Discovered creatures</button></div>
+  <div class="tabs"><button class="tab" id="jtWalks" aria-pressed="true">Walks</button><button class="tab" id="jtDex" aria-pressed="false">Discovered creatures</button><button class="tab" id="jtFr" aria-pressed="false">Friends’ creatures</button></div>
   <div class="jlist" id="jList"></div>
   <div class="dex" id="jDex" hidden></div>
+  <div id="jFrWho" class="frwho" hidden></div><div class="dex" id="jFr" hidden></div>
   <div class="foot"><button class="ghost" id="jBack">back to the Study</button></div>
 </section>
 
@@ -1072,7 +1075,7 @@ async function bake(pl,K,seed,tr){const im=await createImageBitmap(pl.blob),c=el
   x.save();x.globalAlpha=.95;x.drawImage(cr,X-w/2,Y-w/2,w,w);x.restore();
   return new Promise(r=>c.toBlob(r,'image/jpeg',.9))}
 function localMeta(pl){const{K,base}=describe(pl);return{...base,lore:base.line,subject:null}}
-const APPV='camera-v23';
+const APPV='camera-v24';
 async function conjure(pl){const note=S.darkNote||'',{K:K0,tr,seed}=describe(pl);let meta=null,why=S.set.engine==='clock'?'clockwork chosen in settings':!S.user?'not signed in':'';
   if(S.set.engine!=='clock'&&S.user&&navigator.onLine!==false){
     try{const small=await shrink(pl.blob,1024),
@@ -1102,6 +1105,9 @@ function rateBar(pl){const w=el('div','rate'),row=el('div','rrow'),q=el('span','
   up.addEventListener('click',e=>{e.stopPropagation();vote(1)});dn.addEventListener('click',e=>{e.stopPropagation();vote(-1)});
   ta.addEventListener('change',()=>{if(!pl.rating)return;pl.rating.note=ta.value.trim();send()});ta.addEventListener('click',e=>e.stopPropagation());
   row.append(up,dn);w.append(q,row,ta,ok);show();return w}
+function rateTonight(list){   /* once tonight's prints hang on the line, rate each one */
+  const rows=list.map(pl=>{const r=el('div','raterow'),im=el('img');im.src=U(pl.final||pl.blob);im.alt='';const t=el('div');t.append(el('b','',esc(pl.cr.name)),el('small','',' the '+esc(pl.cr.kind)),rateBar(pl));r.append(im,t);return r});
+  sheet([el('h2','','Tonight’s prints'),el('p','sub','How did the spirit do with each one? Optional, but it teaches us what works.'),...rows])}
 function addFinal(d,src){const im=el('img','cl full');im.alt='';im.src=U(src);d.append(im)}
 async function saveImage(src,name,orig){try{const mk=async(s2,n)=>{const blob=typeof s2==='string'?await (await fetch(s2)).blob():s2;return new File([blob],n.replace(/[^a-z0-9 _-]/gi,'')+'.jpg',{type:blob.type||'image/jpeg'})};
     const files=[await mk(src,name)];if(orig)files.push(await mk(orig,name+' (original photo)'));   /* the print with its creature, and the photo as you took it */
@@ -1170,7 +1176,7 @@ function tickDark(dt){let g;if(M.have&&!S.set.manual)g=clamp(M.gamma,-40,40);els
   dk.p=Math.min(1,np);renderDev();if(dk.p>=1)developed()}
 async function developed(){dk.stage='done';const{pl,pr}=dk.cur,cr=dk.cr;pl.final=cr.final;pl.synced=cr.synced;pl.cr={...cr,final:undefined};pl.dev=true;pl.note=S.darkNote;await DB.put(pl);
   pr.classList.remove('dev');pr.querySelector('.photo').style.filter='';pr.querySelectorAll('.cl').forEach(l=>l.style.opacity='');
-  sfx.bell();say('');$('#rateBox').append(el('p','hand meet',`A ${cr.kind}. It answers to ${cr.name}.`),rateBar(pl));$('#lift').hidden=false}
+  sfx.bell();say('');$('#rateBox').append(el('p','hand meet',`A ${cr.kind}. It answers to ${cr.name}.`));(dk.fresh=dk.fresh||[]).push(pl);$('#lift').hidden=false}
 function lift(){if(dk.stage!=='done')return;dk.stage='lifting';const pl=dk.cur.pl;$('#lift').hidden=true;sfx.drip();$('#paper').classList.add('lift');
   setTimeout(()=>{sfx.peg();const h=el('div','hung');h.style.animationDelay=(-Math.random()*4)+'s';h.append(printEl(pl));lineEl.append(h);dk.i++;
     if(dk.i<dk.plates.length)startPlate();
@@ -1454,12 +1460,29 @@ function showCreature(pl){const c=pl.cr,d=new Date(pl.t),wh=el('p'),dist=S.fix&&
 let jTab='walks';async function enterDex(){const g=$('#jDex');g.innerHTML='';const all=(await DB.all()).filter(p=>p.dev&&p.cr).sort((a,b)=>b.t-a.t);
   if(!all.length)g.innerHTML='<p style="grid-column:1/-1;text-align:center;font-style:italic">No creatures yet. Develop your plates in the darkroom to meet them.</p>';
   all.forEach(pl=>{const b=el('button','dexi');b.setAttribute('aria-label',pl.cr.name+', a '+pl.cr.kind);b.append(orb(pl,'orb'),el('span','',esc(pl.cr.name)),el('small','',esc([pl.cr.rar,pl.cr.el].filter(Boolean).join(' ')||pl.cr.kind)));b.addEventListener('click',()=>showCreature(pl));g.append(b)})}
-function jSwitch(t){jTab=t;$('#jtWalks').setAttribute('aria-pressed',t==='walks');$('#jtDex').setAttribute('aria-pressed',t==='dex');$('#jList').hidden=t!=='walks';$('#jDex').hidden=t!=='dex';if(t==='dex')enterDex()}
+function jSwitch(t){jTab=t;$('#jtWalks').setAttribute('aria-pressed',t==='walks');$('#jtDex').setAttribute('aria-pressed',t==='dex');$('#jtFr').setAttribute('aria-pressed',t==='fr');
+  $('#jList').hidden=t!=='walks';$('#jDex').hidden=t!=='dex';$('#jFr').hidden=$('#jFrWho').hidden=t!=='fr';if(t==='dex')enterDex();if(t==='fr')enterFriends()}
+let jFriend=null;
+async function enterFriends(){const g=$('#jFr'),who=$('#jFrWho');g.innerHTML='<p style="grid-column:1/-1;text-align:center;font-style:italic">Asking the other walkers…</p>';
+  try{const r=await api({action:'list'},20000),me=S.user&&S.user.username,all=(r.creatures||[]).filter(c=>c.username!==me);
+    const names=[...new Set(all.map(c=>c.username))];who.innerHTML='';names.forEach(u=>{const b=el('button','tab',esc(u));b.setAttribute('aria-pressed',u===jFriend);b.addEventListener('click',()=>{jFriend=jFriend===u?null:u;enterFriends()});who.append(b)});
+    const list=all.filter(c=>!jFriend||c.username===jFriend);g.innerHTML='';
+    if(!list.length)g.innerHTML='<p style="grid-column:1/-1;text-align:center;font-style:italic">No one else has met a creature yet. Send them the link.</p>';
+    list.forEach(c=>{const b=el('button','dexi'),o=el('i','orb');o.style.backgroundImage=`url(${c.imageUrl})`;o.style.setProperty('--el',ELCOL[c.element]||'#c9a24a');o.style.setProperty('--glow',{uncommon:'10px',rare:'18px',legendary:'28px'}[c.rarity]||'0');
+      b.setAttribute('aria-label',(c.name||'a creature')+', found by '+c.username);b.append(o,el('span','',esc(c.name||'?')),el('small','',esc(c.username)));b.addEventListener('click',()=>showFriendCreature(c));g.append(b)})}
+  catch(e){g.innerHTML='<p style="grid-column:1/-1;text-align:center;font-style:italic">Couldn’t reach the other walkers. Check your connection.</p>'}}
+function showFriendCreature(c){const o=el('i','dexbig');o.style.backgroundImage=`url(${c.imageUrl})`;o.style.setProperty('--el',ELCOL[c.element]||'#c9a24a');
+  const d=new Date(c.taken_at||c.created_at),info=el('div'),K=KINDS[c.mood]||KINDS.quiet;
+  info.innerHTML=`<h2>${esc(c.name||'?')}</h2><p>A ${esc(c.kind||K.kind)}${c.subject?', born from a '+esc(c.subject):''}.</p>${c.element||c.rarity?`<p><span class="lbl">element · rarity</span><br>${esc(c.element||'unknown')} · ${esc(c.rarity||'common')}</p>`:''}<p class="hand" style="font-size:20px">${esc(c.lore||'')}</p><p><span class="lbl">discovered</span><br>by ${esc(c.username)}, ${d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</p>`+
+    (c.lat!=null?`<p><span class="lbl">where it lives</span><br><small>${Number(c.lat).toFixed(4)}, ${Number(c.lon).toFixed(4)}</small><br><a href="https://maps.apple.com/?ll=${c.lat},${c.lon}&q=${encodeURIComponent(c.name||'creature')}" target="_blank" rel="noopener">Open in Maps</a></p>`:'');
+  const pr=el('div','print');pr.style.aspectRatio='1';const im=el('img','photo');im.alt='';im.src=c.imageUrl;pr.append(im);
+  const sp=el('button','brass small','See the print');sp.addEventListener('click',()=>sheet([card({el:c.element,rar:c.rarity,kind:c.kind||K.kind,name:c.name||'?',subject:c.subject,line:c.lore,note:null,t:d.getTime(),lat:c.lat,lon:c.lon,by:c.painter,who:c.username,src:c.imageUrl,print:pr})]));
+  sheet([o,info,sp])}
 function enterJournal(){jSwitch(jTab);const l=$('#jList');l.innerHTML='';if(!S.pages.length)l.innerHTML='<p style="text-align:center;font-style:italic">No walks yet. Pages appear here after each one.</p>';
   S.pages.forEach(p=>{const b=el('button','jrow');b.innerHTML=`<span><b>Walk ${p.n}</b> · ${esc(p.intent||'—')}</span><span>${fmtD(p.dist)}${p.finds.length?' · '+p.finds.length+' found':''}</span>`;b.addEventListener('click',()=>showPage(p,false));l.append(b)});go('journal')}
 function wireWalk(){
   document.addEventListener('click',askMotion,{once:true,capture:true});document.addEventListener('touchend',askMotion,{once:true,capture:true});
-  $('#deskCam').addEventListener('click',()=>{askMotion();enterRitual()});$('#jtWalks').addEventListener('click',()=>jSwitch('walks'));$('#jtDex').addEventListener('click',()=>jSwitch('dex'));$('#deskBook').addEventListener('click',enterJournal);$('#jBack').addEventListener('click',enterStudy);
+  $('#deskCam').addEventListener('click',()=>{askMotion();enterRitual()});$('#jtWalks').addEventListener('click',()=>jSwitch('walks'));$('#jtDex').addEventListener('click',()=>jSwitch('dex'));$('#jtFr').addEventListener('click',()=>jSwitch('fr'));$('#deskBook').addEventListener('click',enterJournal);$('#jBack').addEventListener('click',enterStudy);
   $('#darkDoor').addEventListener('click',()=>{sfx.click();enterDark()});
   $('#leaveDark').addEventListener('click',()=>{sfx.fold();hum.off();slosh.off();dk.stage='off';dk.cur=null;dk.cr=null;   /* anything not yet lifted out stays a waiting plate */
     document.querySelectorAll('.inkfall').forEach(x=>x.remove());enterStudy();say('Back in the Study. Unfinished plates are still waiting.',5000)});
@@ -1500,7 +1523,7 @@ function wire(){
   $('#prepNow').addEventListener('click',prepared);
   $('#cog').addEventListener('click',openShop);$('#shut').addEventListener('click',()=>{$('#shop').hidden=true});
   $('#toAlbum').addEventListener('click',enterAlbum);$('#backCam').addEventListener('click',enterStudy);
-  $('#toLine').addEventListener('click',()=>{S.darkNote='';save();lastC=-1;enterAlbum()});
+  $('#toLine').addEventListener('click',async()=>{S.darkNote='';save();lastC=-1;await enterAlbum();const f=(dk.fresh||[]).filter(p=>p.cr);dk.fresh=[];if(f.length)rateTonight(f)});
   document.querySelectorAll('[name=eng]').forEach(r=>r.addEventListener('change',()=>{S.set.engine=r.value;save()}));
   document.querySelectorAll('[name=art]').forEach(r=>r.addEventListener('change',()=>setArt(r.value)));
   document.querySelectorAll('[name=scene]').forEach(r=>r.addEventListener('change',()=>setScene(r.value)));
