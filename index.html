@@ -451,6 +451,9 @@ body[data-room=dark] #cap{color:#ffb9a6}
 .plunger{position:absolute;left:38%;top:81%;width:23.4%;height:8.2%;border-radius:50%;border:0;background:none;overflow:hidden}
 .plunger i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(255,240,200,.65) calc(var(--h,0) * 100%),transparent 0);mix-blend-mode:screen}
 .plunger:active{transform:scale(.95)}
+.geomsg{position:absolute;left:12px;right:12px;top:max(70px,calc(env(safe-area-inset-top) + 64px));z-index:620;background:rgba(245,234,208,.96);border:2px solid #8a5a22;border-radius:12px;padding:12px;color:#2a1b10;box-shadow:0 6px 16px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;font:15px/1.35 var(--body)}
+.geomsg p{margin:0}
+.mapdiag{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);z-index:620;margin:0;text-align:center;font:10px var(--type);color:rgba(42,27,16,.7);pointer-events:none}
 .plabel{position:absolute;left:20%;right:20%;top:89.6%;text-align:center;font:600 clamp(11px,3.2vw,13px) var(--type);letter-spacing:.1em;text-transform:uppercase;color:var(--parch);text-shadow:0 1px 3px #000;pointer-events:none}
 .tabs3{gap:14px}
 .tabs3 button{min-height:30px;padding:2px 10px;font-size:13px;background:rgba(20,13,8,.6);border-color:rgba(201,162,74,.4)}
@@ -571,7 +574,7 @@ body[data-room=dark] #cap{color:#ffb9a6}
 
 <section class="room" id="out">
   <div class="track" id="track">
-    <div class="panel" id="pMap"><div id="mm"></div><canvas id="fog"></canvas><svg class="rose" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="30" fill="none" stroke="#3a2410" stroke-width="1.5"/><circle r="22" fill="none" stroke="#3a2410" stroke-width=".8"/><path d="M0-46 L7 0 L0 46 L-7 0Z" fill="#3a2410"/><path d="M-46 0 L0 7 L46 0 L0 -7Z" fill="#8a6a22"/><path d="M0-46 L7 0 L-7 0Z" fill="#8a2a1c"/><text y="-36" x="-5" font-size="0" fill="#3a2410">N</text><text x="0" y="-40" text-anchor="middle" font-family="IM Fell English SC,serif" font-size="11" fill="#2a1b10" dy="-2">N</text></svg><button class="brass small" id="mmBack" hidden>Back to the Study</button></div>
+    <div class="panel" id="pMap"><div id="mm"></div><div class="geomsg" id="geoMsg" hidden><p></p><button class="brass small" id="geoRetry">Try again</button></div><p class="mapdiag" id="mapDiag"></p><canvas id="fog"></canvas><svg class="rose" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="30" fill="none" stroke="#3a2410" stroke-width="1.5"/><circle r="22" fill="none" stroke="#3a2410" stroke-width=".8"/><path d="M0-46 L7 0 L0 46 L-7 0Z" fill="#3a2410"/><path d="M-46 0 L0 7 L46 0 L0 -7Z" fill="#8a6a22"/><path d="M0-46 L7 0 L-7 0Z" fill="#8a2a1c"/><text y="-36" x="-5" font-size="0" fill="#3a2410">N</text><text x="0" y="-40" text-anchor="middle" font-family="IM Fell English SC,serif" font-size="11" fill="#2a1b10" dy="-2">N</text></svg><button class="brass small" id="mmBack" hidden>Back to the Study</button></div>
     <div class="panel" id="pCompass">
       <div class="device" id="device">
         <div class="odo" style="left:19.6%;top:14.4%;width:27%;height:7.4%"><span>time out</span><b id="tOut">0:00</b></div>
@@ -857,12 +860,14 @@ function hav(a,b){const R=6371000,p=Math.PI/180,dl=(b.lat-a.lat)*p,dn=(b.lon-a.l
   h=Math.sin(dl/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function bearing(a,b){const p=Math.PI/180,y=Math.sin((b.lon-a.lon)*p)*Math.cos(b.lat*p),
   x=Math.cos(a.lat*p)*Math.sin(b.lat*p)-Math.sin(a.lat*p)*Math.cos(b.lat*p)*Math.cos((b.lon-a.lon)*p);return(Math.atan2(y,x)/p+360)%360}
-function geoStart(){if(!navigator.geolocation)return;navigator.geolocation.watchPosition(p=>{
+const GEO={st:navigator.geolocation?'waiting':'none',acc:null,t:0,ok:0,poor:0};let geoW=null;   /* what the GPS is actually doing, for the map's warning and readout */
+function geoStart(){if(!navigator.geolocation)return;if(geoW!=null)navigator.geolocation.clearWatch(geoW);geoW=navigator.geolocation.watchPosition(p=>{
+  GEO.st='ok';GEO.acc=Math.round(p.coords.accuracy);GEO.t=Date.now();GEO.ok++;if(p.coords.accuracy>=60)GEO.poor++;
   const f={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()},o=S.fix;
   if(o&&f.acc<60){const d=hav(o,f),dt=(f.t-o.t)/1000;
     if(d<5)return;                                   /* standing still: keep the old anchor */
     if(d<=dt*2.4+12){if(!S.roll.ready)S.roll.dist+=d;if(S.walk)S.walk.dist+=d}}   /* walking pace or slower, including the gap after the phone was locked; a car ride counts for nothing */
-  S.fix=f;if(S.walk&&f.acc<60)onWalkFix(f,o);save()},()=>{}, {enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
+  S.fix=f;if(S.walk&&f.acc<60)onWalkFix(f,o);save()},e=>{GEO.st=['','denied','unavailable','timeout'][e.code]||'error';GEO.t2=Date.now()}, {enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
 
 /* ---------- winding ---------- */
 const windSecs=()=>S.set.bench?20:300, mountSecs=()=>S.set.bench?8:60;
@@ -1075,7 +1080,7 @@ async function bake(pl,K,seed,tr){const im=await createImageBitmap(pl.blob),c=el
   x.save();x.globalAlpha=.95;x.drawImage(cr,X-w/2,Y-w/2,w,w);x.restore();
   return new Promise(r=>c.toBlob(r,'image/jpeg',.9))}
 function localMeta(pl){const{K,base}=describe(pl);return{...base,lore:base.line,subject:null}}
-const APPV='camera-v24';
+const APPV='camera-v25';
 async function conjure(pl){const note=S.darkNote||'',{K:K0,tr,seed}=describe(pl);let meta=null,why=S.set.engine==='clock'?'clockwork chosen in settings':!S.user?'not signed in':'';
   if(S.set.engine!=='clock'&&S.user&&navigator.onLine!==false){
     try{const small=await shrink(pl.blob,1024),
@@ -1395,7 +1400,20 @@ async function showMap(){try{await leaflet()}catch(e){return say('The map could 
     mmap.on('move zoom resize',drawFog);mmap.on('moveend',needCells);mmap.on('dragstart',()=>follow=false)}
   const c=S.fix||(S.walk&&S.walk.home);mmap.invalidateSize();
   if(c&&(follow||!mmap._loaded))mmap.setView([c.lat,c.lon],mmap._loaded?mmap.getZoom():17);else if(!mmap._loaded)mmap.setView([30.0444,31.2357],15);
-  needCells();drawFog();clearInterval(atlasIv);atlasIv=setInterval(()=>{if(room==='out'&&panel===0)drawFog();else clearInterval(atlasIv)},120)}
+  needCells();drawFog();geoUI();clearInterval(atlasIv);atlasIv=setInterval(()=>{if(room==='out'&&panel===0){drawFog();if(++geoTick%8===0)geoUI()}else clearInterval(atlasIv)},120)}
+let geoTick=0;
+function geoUI(){const age=GEO.t?Math.round((Date.now()-GEO.t)/1000):null,box=$('#geoMsg'),ios=/iP(hone|ad)/.test(navigator.userAgent);
+  const setting=ios?'Settings › Privacy & Security › Location Services › Safari Websites → While Using, with Precise Location on. Also tap aA in the address bar › Website Settings › Location › Allow.':'your browser’s site settings: allow Location for this site, with precise location on.';
+  let msg='';
+  if(GEO.st==='none')msg='This browser can’t share your location, so the map can’t follow you.';
+  else if(GEO.st==='denied')msg='Location is blocked for this site, so the map can’t draw your trail. Turn it on in '+setting;
+  else if(!GEO.ok&&(GEO.st==='timeout'||GEO.st==='unavailable'))msg='No GPS signal yet. Step outside, away from tall buildings, then tap Try again.';
+  else if(!GEO.ok&&performance.now()>15000)msg='Still waiting for your location. If nothing happens, check '+setting;
+  else if(GEO.ok&&GEO.acc>=60&&age<30)msg=`Your location is too rough to map (±${GEO.acc} m). The trail only draws below ±60 m. `+(GEO.acc>500?'Precise Location may be off: '+setting:'Wait a moment outside for a better signal.');
+  else if(GEO.ok&&age>60)msg='The GPS went quiet. Tap Try again.';
+  box.hidden=!msg;box.querySelector('p').textContent=msg;
+  const cells=ATLAS.cells.size,load=ATLAS.loading.size;   /* tester readout: what is and isn't working */
+  $('#mapDiag').textContent=`GPS ${GEO.ok?'±'+GEO.acc+' m · '+age+' s ago':GEO.st} · ${S.walk?'walking':'no walk'} · trail ${FOG.size} · streets ${cells}${load?' (+'+load+' loading)':''}${ATLAS.failed?' · '+ATLAS.failed+' failed':''}`}
 /* the compass */
 let cmode='north',cT=0,lastFollow=0;
 function setMode(m){cmode=m;document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));const f=$('#bigRose');if(f)f.classList.toggle('northmode',m==='north')}
@@ -1499,6 +1517,7 @@ function wireWalk(){
   $('#track').addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(!S.walk)return;if(dx<-50){sfx.fold();setPanel(panel+1)}else if(dx>50){sfx.fold();setPanel(panel-1)}});
   document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',()=>{sfx.detent(5);setMode(b.dataset.m);cT=1}));
   holdable($('#endWalk'),900,endWalk);
+  $('#geoRetry').addEventListener('click',()=>{GEO.st='waiting';geoStart();navigator.geolocation&&navigator.geolocation.getCurrentPosition(()=>{},()=>{},{enableHighAccuracy:true,timeout:15000});ATLAS.failed=0;needCells();say('Asking for your location again…',3000);setTimeout(geoUI,300)});
   $('#skipWind').addEventListener('click',()=>{const r=S.roll;if(r.ready||r.taken>=3)return;r.ready=true;save();sfx.chime();say('Wound (tester).',2500)});
   $('#bigRose').addEventListener('click',()=>{motionAsked=false;askMotion();sfx.detent(5);setTimeout(()=>{if(M.heading==null)say('Still no heading. Check Settings \u203a Apps \u203a Safari \u203a Motion & Orientation Access.',7000)},1500)});
   addEventListener('resize',()=>{if(mmap){mmap.invalidateSize();drawFog()}})}
